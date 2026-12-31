@@ -1,10 +1,12 @@
 import hmac, os
+from datetime import date
 from typing import Literal
 from fastapi import FastAPI, Header, HTTPException, Depends
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import store
+from .legal_registry import legal_source_catalogue, form_version_status
 from .workflow import QUESTION_BANK, SOURCES, readiness, worksheet
 TOKEN=os.getenv("APP_ACCESS_TOKEN")
 if os.getenv("APP_ENV","").lower()=="production" and not TOKEN: raise RuntimeError("APP_ACCESS_TOKEN is required in production")
@@ -41,6 +43,11 @@ def home():
  with open("static/index.html",encoding="utf-8") as f:return f.read()
 @app.get("/api/config",dependencies=[Depends(guard)])
 def config():return {"counties":["Santa Barbara","Los Angeles"],"sources":SOURCES,"disclaimer":"Information and workflow assistance only; not legal advice, representation, or court filing."}
+@app.get("/api/legal/sources",dependencies=[Depends(guard)])
+def legal_sources():return {"reviewed_at":"2026-12-31","sources":legal_source_catalogue()}
+@app.get("/api/legal/forms/{form_id}",dependencies=[Depends(guard)])
+def legal_form_status(form_id:str):
+ return form_version_status(form_id,as_of=date.today())
 @app.get("/api/questions/{role}",dependencies=[Depends(guard)])
 def questions(role:str):
  if role not in QUESTION_BANK:raise HTTPException(404,"Unknown party role")
